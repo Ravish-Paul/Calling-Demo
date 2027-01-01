@@ -1,0 +1,39 @@
+name: plivo_audio_smoke
+
+# Deterministic audio-mode smoke test for the Plivo Mayna STT + Koyal TTS loop.
+# The user's speech is synthesized locally (Kokoro) and sent through the eval
+# transport as real audio, so the bot's VAD and Plivo STT run for real. The
+# bot's spoken reply is transcribed locally (Moonshine) for `response` events.
+# No judge LLM is needed: every expectation uses `text_contains`.
+
+# Run (two terminals, both in server/):
+#
+#   uv run bot.py
+#   uv run pipecat eval run evals/plivo_audio_smoke.yaml -v --bot-url ws://localhost:8000/ws
+
+user:
+  modality: audio
+  speech:
+    service: kokoro
+    voice: af_heart
+    sample_rate: 16000
+
+judge:
+  modality: audio
+  transcription:
+    service: moonshine
+    model: small-streaming
+
+scenarios:
+  - name: plivo_audio_smoke
+    turns:
+      # Wait for the bot's on-connect greeting (any spoken reply).
+      - expect:
+          - event: response
+
+      - user: "What is the capital of France?"
+        expect:
+          - event: user_transcription
+            text_contains: "capital"
+          - event: response
+            text_contains: "Paris"
